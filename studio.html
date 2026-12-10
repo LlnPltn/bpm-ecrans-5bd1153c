@@ -84,6 +84,10 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .large{grid-column:1/-1}.deux{grid-column:span 2}
 label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;font-weight:600;color:var(--t2)}
+
+.logoSlot{display:flex;flex-direction:column;gap:8px}.logoSlot .lt{font-size:12px;color:var(--m)}
+.logoSlot .lv{height:84px;border-radius:12px;background:#111;display:flex;align-items:center;justify-content:center;padding:10px}
+.logoSlot .lv img{max-width:100%;max-height:100%;object-fit:contain}.logoSlot .lv em{color:#888;font-style:normal;font-size:13px;letter-spacing:2px;text-transform:uppercase}
 label .indice{font-weight:400;color:var(--m);font-size:11px;margin-top:-2px}
 input,select,textarea{background:#fff;border:1px solid var(--lig2);border-radius:var(--r);height:var(--h);padding:0 12px;color:var(--t);font-size:14px;font-weight:400;outline:none;width:100%;min-width:0;transition:border-color .15s,box-shadow .15s}
 textarea{height:auto;padding:10px 12px;line-height:1.5;resize:vertical}
@@ -188,7 +192,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function fmt(n){return n||n===0?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' '):''}
 function etat(t,c){var e=$('etat');e.textContent=t;e.className='etat '+(c||'');}
 
-(function(){var x=null;try{x=localStorage.getItem('bpm_demo_publie')}catch(e){}return x?Promise.resolve(JSON.parse(x)):fetch(DATA+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})})().then(function(d){D=d;initialiser();})
+(function(){var x=null;try{x=localStorage.getItem('bpm_demo_publie_v2')}catch(e){}return x?Promise.resolve(JSON.parse(x)):fetch(DATA+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})})().then(function(d){D=d;initialiser();})
  .catch(function(){$('edit').innerHTML='<div class="vide">Impossible de lire les annonces.<br>Vérifiez que l\'écran est allumé et connecté.</div>'});
 
 function initialiser(){
@@ -295,18 +299,35 @@ function reduire(f){return new Promise(function(ok,ko){var im=new Image();im.onl
  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.85);};im.onerror=ko;im.src=URL.createObjectURL(f);});}
 
 function ligne(t,id,opts,v){return '<div class="ligne"><span>'+t+'</span><span class="seg" data-m="'+id+'">'+opts.map(function(o){return '<button type="button" data-v="'+o[0]+'"'+(o[0]===v?' class="on"':'')+'>'+o[1]+'</button>'}).join('')+'</span></div>'}
+function marquesConnues(){var r=[];D.annonces.forEach(function(a){if(a.marque&&r.indexOf(a.marque)<0)r.push(a.marque)});Object.keys(D.config.tel_marques||{}).forEach(function(m){if(r.indexOf(m)<0)r.push(m)});return r;}
+// Logos du bandeau : PNG gardés transparents (réduits à 800 px de large au plus)
+function reduireLogo(f){return new Promise(function(ok,ko){var im=new Image();im.onload=function(){var k=Math.min(1,800/im.width),c=document.createElement('canvas');
+ c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/png');};im.onerror=ko;im.src=URL.createObjectURL(f);});}
+var fLogo=document.createElement('input');fLogo.type='file';fLogo.accept='image/png,image/jpeg,image/webp,image/svg+xml';
 function reglages(){var c=D.config;c.modele=c.modele||{};var M=c.modele;choisir(null);apercu();
+ if(!Array.isArray(c.logos))c.logos=[{img:'',nom:'Bentley'},{img:'',nom:'Rolls-Royce'}];while(c.logos.length<2)c.logos.push({img:'',nom:''});
+ c.tel_marques=c.tel_marques||{};
  function ch(l,k,t){if(t==='color')return '<label>'+l+'<span class="coul"><input data-c="'+k+'" type="color" value="'+esc(c[k])+'"><code>'+esc(c[k])+'</code></span></label>';return '<label>'+l+'<input data-c="'+k+'" type="text" value="'+esc(c[k])+'"></label>'}
  $('edit').innerHTML='<div class="tete"><div><h1>Paramètres de l\'écran</h1><small>Textes, couleurs et modèle d\'affichage</small></div></div>'+
- '<div class="bloc"><h2>Textes</h2><div class="g">'+ch('Titre (en haut à droite)','titre')+ch('Lieu','lieu')+ch('Message en bas de l\'écran','message_bas')+ch('Phrase sous le prix','mention_prix')+'</div></div>'+
+ '<div class="bloc"><h2>Textes</h2><div class="g">'+ch('Titre (en haut à droite)','titre')+ch('Lieu','lieu')+ch('Message en bas de l\'écran','message_bas')+ch('Phrase sous le prix (vide = aucune)','mention_prix')+'</div></div>'+
  '<div class="bloc"><h2>Couleurs</h2><div class="g g3">'+ch('Couleur d\'accent','couleur','color')+ch('Fond','fond','color')+ch('Texte','texte','color')+'</div>'+
  '<div class="actions" style="margin-top:16px"><button class="btn" id="defaut">Revenir aux couleurs d\'origine</button></div></div>'+
+ '<div class="bloc"><h2>Bandeau du haut</h2>'+
+ ligne('Présentation','m_entete',[['bpm','Logo BPM et titre'],['marques','Logos des marques']],c.entete==='marques'?'marques':'bpm')+
+ '<div id="zBpm"'+(c.entete==='marques'?' style="display:none"':'')+'>'+ligne('Logo BPM en haut','m_logo',[['1','Affiché'],['0','Masqué']],c.logo_bpm===false?'0':'1')+'</div>'+
+ '<div id="zLogos"'+(c.entete==='marques'?'':' style="display:none"')+'><div class="aide">Logo à gauche, heure au centre, logo à droite. Format conseillé : <b>PNG à fond transparent</b>, logo <b>blanc ou clair</b>, environ <b>600 × 200 px</b>.</div><div class="g">'+
+ [0,1].map(function(i){var L=c.logos[i];return '<div class="logoSlot"><span class="lt">'+(i?'Logo de droite':'Logo de gauche')+'</span><div class="lv">'+(L.img?'<img src="'+esc(L.img)+'" alt="">':'<em>'+esc(L.nom||'Aucun logo')+'</em>')+'</div>'+
+  '<label>Nom (affiché si pas de logo)<input data-ln="'+i+'" value="'+esc(L.nom)+'"></label><div class="actions"><button class="btn" data-lc="'+i+'">Choisir l\'image</button>'+(L.img?'<button class="btn" data-lx="'+i+'">Retirer</button>':'')+'</div></div>'}).join('')+
+ '</div></div></div>'+
+ '<div class="bloc"><h2>QR code de la fiche</h2>'+
+ ligne('QR code sur la fiche','m_qr',[['1','Affiché'],['0','Masqué']],M.qr===false?'0':'1')+
+ ligne('Le QR code mène vers','m_qrsrc',[['annonce','L\'annonce en ligne'],['telephone','Le téléphone du showroom']],c.qr_mode==='telephone'?'telephone':'annonce')+
+ '<div id="zTel"'+(c.qr_mode==='telephone'?'':' style="display:none"')+'><div class="aide">Selon la marque du véhicule, le QR code compose le numéro du showroom.</div><div class="g">'+
+ marquesConnues().map(function(m){return '<label>Téléphone '+esc(m)+'<input data-tel="'+esc(m)+'" type="tel" value="'+esc(c.tel_marques[m]||'')+'"></label>'}).join('')+'</div></div></div>'+
  '<div class="bloc"><h2>Modèle d\'affichage</h2>'+
  ligne('Grande photo d\'accueil','m_hero',[['grande','Grande'],['moyenne','Moyenne'],['aucune','Masquée']],M.hero||'grande')+
  ligne('Colonnes de vignettes','m_col',[['2','2'],['3','3']],String(M.colonnes||2))+
  ligne('Prix sur les vignettes','m_prix',[['1','Affiché'],['0','Masqué']],M.prix_vignettes===false?'0':'1')+
- ligne('QR code sur la fiche','m_qr',[['1','Affiché'],['0','Masqué']],M.qr===false?'0':'1')+
- ligne('Logo BPM en haut','m_logo',[['1','Affiché'],['0','Masqué']],c.logo_bpm===false?'0':'1')+
  ligne('Heure et date en haut','m_heure',[['1','Affichées'],['0','Masquées']],M.heure===false?'0':'1')+
  ligne('Coins','m_coins',[['ronds','Arrondis'],['droits','Droits']],M.coins||'ronds')+
  ligne('Veille (diaporama plein écran)','m_veille',[['1','Activée'],['0','Désactivée']],M.veille===false?'0':'1')+
@@ -316,8 +337,13 @@ function reglages(){var c=D.config;c.modele=c.modele||{};var M=c.modele;choisir(
  '<div class="vide" style="padding:30px">Choisissez un véhicule dans la playlist pour le modifier,<br>ou « Ajouter » pour créer une annonce.</div>';
  [].forEach.call($('edit').querySelectorAll('[data-c]'),function(i){i.oninput=function(){c[i.dataset.c]=i.value;var cd=i.parentNode.querySelector('code');if(cd)cd.textContent=i.value;change();}});
  $('leger').onchange=function(){c.leger=this.checked;change();};
+ [].forEach.call($('edit').querySelectorAll('[data-tel]'),function(i){i.oninput=function(){c.tel_marques[i.dataset.tel]=i.value.trim();change();}});
+ [].forEach.call($('edit').querySelectorAll('[data-ln]'),function(i){i.oninput=function(){c.logos[+i.dataset.ln].nom=i.value;change();}});
+ [].forEach.call($('edit').querySelectorAll('[data-lx]'),function(b){b.onclick=function(){c.logos[+b.dataset.lx].img='';reglages();change();}});
+ [].forEach.call($('edit').querySelectorAll('[data-lc]'),function(b){b.onclick=function(){var i=+b.dataset.lc;fLogo.onchange=function(){var f=fLogo.files[0];fLogo.value='';if(!f)return;
+  reduireLogo(f).then(function(bl){var nom=PREFIXE+'logo_'+Date.now()+'.png';nouvelles[nom]=bl;c.logos[i].img=URL.createObjectURL(bl)+'#'+nom;var y=$('edit').scrollTop;reglages();$('edit').scrollTop=y;change();});};fLogo.click();}});
  [].forEach.call($('edit').querySelectorAll('.seg'),function(g){[].forEach.call(g.children,function(b){b.onclick=function(){[].forEach.call(g.children,function(x){x.classList.toggle('on',x===b)});var v=b.dataset.v;
-  ({m_hero:function(){M.hero=v},m_col:function(){M.colonnes=+v},m_prix:function(){M.prix_vignettes=v==='1'},m_qr:function(){M.qr=v==='1'},m_coins:function(){M.coins=v},m_heure:function(){M.heure=v==='1'},m_logo:function(){c.logo_bpm=v==='1'},m_veille:function(){M.veille=v==='1'}})[g.dataset.m]();change();};});});
+  ({m_hero:function(){M.hero=v},m_col:function(){M.colonnes=+v},m_prix:function(){M.prix_vignettes=v==='1'},m_qr:function(){M.qr=v==='1'},m_coins:function(){M.coins=v},m_heure:function(){M.heure=v==='1'},m_logo:function(){c.logo_bpm=v==='1'},m_entete:function(){c.entete=v;$('zBpm').style.display=v==='marques'?'none':'';$('zLogos').style.display=v==='marques'?'':'none'},m_qrsrc:function(){c.qr_mode=v;$('zTel').style.display=v==='telephone'?'':'none'},m_veille:function(){M.veille=v==='1'}})[g.dataset.m]();change();};});});
  $('m_delai').onchange=function(){var v=parseInt(this.value,10);M.delai=isNaN(v)?60:Math.max(15,Math.min(600,v));this.value=M.delai;change();};
  $('dureeDef').onchange=function(){var v=parseInt(this.value,10);c.duree_defaut=isNaN(v)?8:Math.max(3,Math.min(120,v));D.annonces.forEach(majCarte);change();};
  $('defaut').onclick=function(){c.couleur='#C9A04A';c.fond='#070707';c.texte='#f4f2ee';reglages();change();};}
@@ -329,12 +355,14 @@ $('nouv').onclick=function(){var a={id:'N'+Date.now(),marque:filtre||'Bentley',m
 // ---- Mode demonstration : la publication est enregistree dans ce navigateur (aucun serveur) ----
 $('qui').textContent='Démonstration';$('avatar').textContent='D';$('histo').style.display='none';
 $('deco').title='Réinitialiser la démonstration';
-$('deco').onclick=function(){if(!confirm('Revenir aux annonces d\'origine ? Vos modifications de démonstration seront effacées.'))return;try{localStorage.removeItem('bpm_demo_publie')}catch(e){}modifie=false;location.reload();};
+$('deco').onclick=function(){if(!confirm('Revenir aux annonces d\'origine ? Vos modifications de démonstration seront effacées.'))return;try{localStorage.removeItem('bpm_demo_publie_v2')}catch(e){}modifie=false;location.reload();};
 function enDataURL(b){return new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result)};r.readAsDataURL(b);});}
+function versData(obj,cle,att){var u=obj[cle];if(typeof u!=='string')return;var k=u.indexOf('#'+PREFIXE);if(k<0||u.indexOf('blob:')!==0)return;var nom=u.slice(k+1);
+ if(nouvelles[nom])att.push(enDataURL(nouvelles[nom]).then(function(du){obj[cle]=du;}));}
 $('publier').onclick=function(){var b=this;b.disabled=true;etat('Publication…');
- var att=[];D.annonces.forEach(function(a){(a.photos||[]).forEach(function(u,i){if(typeof u!=='string')return;var k=u.indexOf('#'+PREFIXE+'up_');if(k<0)return;var nom=u.slice(k+1);
-  if(nouvelles[nom])att.push(enDataURL(nouvelles[nom]).then(function(du){a.photos[i]=du;}));});});
- Promise.all(att).then(function(){try{localStorage.setItem('bpm_demo_publie',JSON.stringify(D));}catch(e){throw new Error('trop de photos ajoutées pour la démonstration');}
+ var att=[];D.annonces.forEach(function(a){(a.photos||[]).forEach(function(u,i){versData(a.photos,i,att);});});
+ (D.config.logos||[]).forEach(function(L){versData(L,'img',att);});
+ Promise.all(att).then(function(){try{localStorage.setItem('bpm_demo_publie_v2',JSON.stringify(D));}catch(e){throw new Error('trop de photos ajoutées pour la démonstration');}
   modifie=false;document.body.classList.remove('modif');nouvelles={};etat('Publié — ouvrez l\'écran (bouton « Voir l\'écran ») : il affiche vos modifications.','ok');if(sel)photos();})
  .catch(function(e){etat('Échec : '+e.message,'ko');}).then(function(){b.disabled=false;});};
 </script></body></html>
